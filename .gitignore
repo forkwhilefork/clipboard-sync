@@ -1,0 +1,4 @@
+/bin/
+clipwatch
+*.log
+.DS_Store

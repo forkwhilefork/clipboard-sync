@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Receive one PNG on stdin (pushed from the Mac over ssh) and make it the
+# image on the headless X clipboard that Claude Code reads with Ctrl+V.
+set -euo pipefail
+export DISPLAY=:98
+dir=/var/lib/clipboard-sync
+tmp=$(mktemp "$dir/.incoming.XXXXXX")
+cat > "$tmp"
+# Sanity: must be a PNG (8-byte signature) and non-trivial
+if [ "$(head -c 8 "$tmp" | od -An -tx1 | tr -d " \n")" != "89504e470d0a1a0a" ] || [ "$(stat -c %s "$tmp")" -lt 100 ]; then
+  rm -f "$tmp"; echo "clipboard-recv: not a PNG" >&2; exit 1
+fi
+mv -f "$tmp" "$dir/latest.png"
+# The previous xclip owner keeps serving the old image until replaced
+pkill -u "$(id -u)" -f 'xclip -selection clipboard -t image/png -i' || true
+nohup xclip -selection clipboard -t image/png -i "$dir/latest.png" >/dev/null 2>&1 &
+echo "clipboard-recv: $(stat -c %s "$dir/latest.png") bytes"
